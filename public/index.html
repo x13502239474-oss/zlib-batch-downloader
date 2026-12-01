@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Z-Library 书单批量下载工具</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部状态与设置栏 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-title">Z-Library 书单下载器</span>
+          <span class="status-pill" id="connStatus">
+            <span class="dot dot-idle"></span>
+            <span id="connStatusText">未检测</span>
+          </span>
+          <span class="quota-pill" id="quotaText">今日剩余：-- / --</span>
+        </div>
+        <div class="dir-line" title="">
+          <span class="dir-label">保存目录：</span>
+          <code id="downloadDirDisplay">加载中...</code>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-secondary" id="btnRefreshProfile" title="刷新连接状态与额度">刷新额度</button>
+        <button class="btn btn-secondary" id="btnOpenFolder">打开保存文件夹</button>
+        <button class="btn btn-primary" id="btnToggleSettings">设置</button>
+      </div>
+    </header>
+
+    <!-- 可展开设置面板 -->
+    <section class="settings-panel hidden" id="settingsPanel">
+      <div class="settings-header">
+        <h2>本地配置与鉴权</h2>
+        <button class="btn-icon" id="btnCloseSettings" title="收起">&times;</button>
+      </div>
+
+      <div class="settings-grid">
+        <div class="field field-full">
+          <label for="cfgDomain">Z-Library 专属域名</label>
+          <input type="text" id="cfgDomain" placeholder="例如：https://your-personal-domain.se（自动去除末尾斜杠）" />
+        </div>
+
+        <div class="field field-full">
+          <label>登录凭证方式</label>
+          <div class="auth-tabs">
+            <button type="button" class="auth-tab active" data-auth-mode="cookie">方式 A：Cookie 凭证（推荐）</button>
+            <button type="button" class="auth-tab" data-auth-mode="login">方式 B：邮箱密码快捷登录</button>
+          </div>
+        </div>
+
+        <!-- 方式 A -->
+        <div class="field auth-cookie-field">
+          <label for="cfgUserId">remix_userid</label>
+          <input type="text" id="cfgUserId" placeholder="浏览器 Cookie 中的 remix_userid" />
+        </div>
+        <div class="field auth-cookie-field">
+          <label for="cfgUserKey">remix_userkey</label>
+          <input type="password" id="cfgUserKey" placeholder="浏览器 Cookie 中的 remix_userkey" />
+        </div>
+
+        <!-- 方式 B -->
+        <div class="field auth-login-field hidden">
+          <label for="loginEmail">账号邮箱</label>
+          <input type="email" id="loginEmail" placeholder="name@example.com" />
+        </div>
+        <div class="field auth-login-field hidden">
+          <label for="loginPassword">账号密码</label>
+          <div class="inline-action">
+            <input type="password" id="loginPassword" placeholder="登录密码（仅用于换取 Cookie，不保存明文）" />
+            <button type="button" class="btn btn-secondary" id="btnQuickLogin">登录并获取凭证</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="checkbox-label">
+            <input type="checkbox" id="cfgProxyEnabled" />
+            <span>启用本地代理</span>
+          </label>
+          <input type="text" id="cfgProxyUrl" placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:7890" />
+        </div>
+
+        <div class="field">
+          <label for="cfgDownloadDir">本地保存目录（绝对路径）</label>
+          <input type="text" id="cfgDownloadDir" placeholder="留空默认使用项目下的 ./downloads" />
+        </div>
+
+        <div class="field">
+          <label for="cfgFormatPriority">格式优先级（逗号分隔）</label>
+          <input type="text" id="cfgFormatPriority" placeholder="epub, azw3, mobi, pdf" />
+        </div>
+
+        <div class="field">
+          <label for="cfgLanguage">默认语言过滤</label>
+          <select id="cfgLanguage">
+            <option value="chinese">中文（chinese）</option>
+            <option value="">不限语言</option>
+            <option value="english">英文（english）</option>
+            <option value="japanese">日文（japanese）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-footer">
+        <div class="settings-msg" id="settingsMsg"></div>
+        <div class="settings-btns">
+          <button type="button" class="btn btn-secondary" id="btnTestConn">测试连接</button>
+          <button type="button" class="btn btn-primary" id="btnSaveConfig">保存配置</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 主 Tab 导航 -->
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="search">1. 导入书单 &amp; 挑选版本</button>
+      <button class="tab-btn" data-tab="queue">
+        2. 下载队列与本地书库
+        <span class="tab-badge" id="queueTabBadge">0</span>
+      </button>
+    </nav>
+
+    <!-- Tab 1: 导入书单 & 挑选版本 -->
+    <main class="tab-panel active" id="tab-search">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>粘贴书单（每行一本书）</h3>
+            <p class="hint">自动过滤空行与序号前缀（如 <code>1. </code>），后台串行搜索，每条间隔 1.5~2.5 秒防限流。</p>
+          </div>
+          <div class="search-actions">
+            <button class="btn btn-secondary hidden" id="btnCancelSearch">取消搜索</button>
+            <button class="btn btn-primary" id="btnStartSearch">开始搜索</button>
+          </div>
+        </div>
+        <textarea id="booklistInput" rows="6" placeholder="1. 三体&#10;2. 置身事内&#10;3. 思考，快与慢"></textarea>
+
+        <div class="progress-wrap hidden" id="searchProgressWrap">
+          <div class="progress-meta">
+            <span id="searchProgressText">准备搜索...</span>
+            <span id="searchProgressPct">0%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" id="searchProgressFill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="searchResultsContainer" class="results-list"></div>
+
+      <!-- 底部悬浮操作栏 -->
+      <div class="floating-bar hidden" id="floatingAddBar">
+        <div class="floating-info">
+          已选 <strong id="selectedCount">0</strong> 本书准备加入下载队列
+        </div>
+        <div class="floating-actions">
+          <button class="btn btn-primary" id="btnAddSelected">将已选的 0 本加入下载队列</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Tab 2: 下载队列与本地书库 -->
+    <main class="tab-panel" id="tab-queue">
+      <div class="queue-toolbar card">
+        <div class="summary-stats">
+          <div class="stat"><span>总计</span><strong id="statTotal">0</strong></div>
+          <div class="stat stat-done"><span>已完成</span><strong id="statCompleted">0</strong></div>
+          <div class="stat stat-pending"><span>待下载</span><strong id="statPending">0</strong></div>
+          <div class="stat stat-paused"><span>额度暂停</span><strong id="statPaused">0</strong></div>
+          <div class="stat stat-failed"><span>失败</span><strong id="statFailed">0</strong></div>
+        </div>
+        <div class="queue-btns">
+          <button class="btn btn-primary" id="btnQueueStart">开始 / 继续下载</button>
+          <button class="btn btn-secondary" id="btnQueuePause">暂停</button>
+          <button class="btn btn-secondary" id="btnQueueRetry">重试失败项</button>
+          <button class="btn btn-ghost" id="btnQueueClear">清空已完成</button>
+        </div>
+      </div>
+
+      <div class="worker-banner hidden" id="workerBanner"></div>
+
+      <div class="card queue-table-wrap">
+        <table class="queue-table">
+          <thead>
+            <tr>
+              <th>书名 / 作者</th>
+              <th style="width: 80px;">格式</th>
+              <th style="width: 110px;">状态</th>
+              <th>本地文件名 / 说明</th>
+              <th style="width: 72px; text-align: right;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="queueTableBody">
+            <tr>
+              <td colspan="5" class="empty-cell">队列为空，请先在「导入书单」页搜索并添加电子书。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
