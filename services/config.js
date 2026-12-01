@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT_DIR = path.resolve(__dirname, '..');
+const ROOT_DIR = process.pkg
+  ? path.dirname(process.execPath)
+  : path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const CONFIG_PATH = path.join(DATA_DIR, 'config.json');
 const DEFAULT_DOWNLOAD_DIR = path.join(ROOT_DIR, 'downloads');

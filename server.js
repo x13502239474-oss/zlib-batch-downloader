@@ -171,6 +171,18 @@ app.post('/api/open-folder', (req, res) => {
 loadConfig();
 
 app.listen(PORT, HOST, () => {
+  const url = `http://${HOST}:${PORT}`;
   console.log(`\n  Z-Library 书单批量下载工具已启动`);
-  console.log(`  本地访问地址: http://${HOST}:${PORT}\n`);
+  console.log(`  本地访问地址: ${url}`);
+  console.log(`  （关闭本窗口即可停止服务）\n`);
+
+  if (!process.env.NO_OPEN_BROWSER) {
+    if (process.platform === 'win32') {
+      execFile('cmd', ['/c', 'start', '', url], () => {});
+    } else if (process.platform === 'darwin') {
+      execFile('open', [url], () => {});
+    } else {
+      execFile('xdg-open', [url], () => {});
+    }
+  }
 });
